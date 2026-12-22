@@ -1,0 +1,585 @@
+# Every concept of the lab. `short` says what it is, `how` how it works, `trap` what goes wrong.
+# The page shows them as a checklist, and the RAG and research labs search them as their library.
+# docs: path under https://docs.langchain.com/oss/python/
+
+# ---------------------------------------------------------------- Graph basics
+[state]
+name = "State"
+group = "Graph basics"
+short = "One shared object, usually a TypedDict, that all nodes read and that nodes update."
+how = "A node receives the current state and returns only the keys it changes. LangGraph merges the update. Each key is a channel with its own merge rule."
+trap = "Editing the state object in place. The change is not recorded as a write, so it can be lost. Return an update instead."
+docs = "langgraph/graph-api-state"
+lab = "state-reducers"
+
+[node]
+name = "Node"
+group = "Graph basics"
+short = "A Python function that does one piece of work and returns a state update."
+how = "It can take the state, a Runtime (context, store, stream writer, execution info) and a config. It may call a model, a tool, an API, or nothing special."
+trap = "One huge node. A node is the unit of retry, checkpoint and resume, so a failure at its end repeats all of it."
+docs = "langgraph/graph-api"
+lab = "state-reducers"
+
+[edge]
+name = "Edge"
+group = "Graph basics"
+short = "Says which node runs next."
+how = "add_edge(a, b) always goes from a to b. add_edge([a, b], c) waits until both a and b are done. START and END mark entry and exit."
+trap = "Mixing a static edge with Command(goto=...) from the same node. Both targets run, because goto adds to static edges and does not replace them."
+docs = "langgraph/graph-api"
+lab = "state-reducers"
+
+[reducer]
+name = "Reducer"
+group = "Graph basics"
+short = "A function (old, new) -> merged that decides how an update enters a key."
+how = "Declare it in the type: Annotated[list, operator.add]. Without one, the last value wins. add_messages is a reducer that appends, and replaces a message that has the same id."
+trap = "Two parallel nodes write a key that has no reducer: InvalidUpdateError. The opposite trap: returning an empty list does not clear a key with operator.add."
+docs = "langgraph/graph-api-state"
+lab = "state-reducers"
+
+[super-step]
+name = "Super-step"
+group = "Graph basics"
+short = "One tick of the graph. All nodes that are due run in it, in parallel if there are several."
+how = "LangGraph follows the Pregel model: plan which nodes run, execute them, then apply all writes together. Nodes in one super-step do not see each other's writes. A checkpoint is saved at each boundary."
+trap = "Expecting a parallel node to see what its neighbour just wrote. It sees that only in the next super-step."
+docs = "langgraph/pregel"
+lab = "state-reducers"
+
+[parallel]
+name = "Parallel branches"
+group = "Graph basics"
+short = "Several edges out of one node start several nodes in the same super-step."
+how = "Fan out with several edges, fan in with add_edge([a, b, c], d). When branches have different lengths, defer=True on the last node makes it wait for all of them."
+trap = "Relying on the order of results. Sort them yourself if order matters."
+docs = "langgraph/graph-api-control-flow"
+lab = "state-reducers"
+
+[input-output-schema]
+name = "Input and output schema"
+group = "Graph basics"
+short = "Narrower types for what goes into the graph and what comes out."
+how = "StateGraph(State, input_schema=In, output_schema=Out). Internal keys stay inside, so the interface stays small and callers do not depend on them."
+trap = "Treating it as a security border. Internal keys are still in checkpoints and in the `values` stream."
+docs = "langgraph/graph-api-state"
+lab = "state-reducers"
+
+[conditional-edge]
+name = "Conditional edge"
+group = "Graph basics"
+short = "A function reads the state and returns the name of the next node, or several names."
+how = "add_conditional_edges(node, route, [targets]). The function only decides. It cannot change the state. Name the targets, or annotate the return type with Literal, so the drawing is right."
+trap = "Doing work in the routing function. Put work in a node, or use Command if you need to update and route together."
+docs = "langgraph/graph-api"
+lab = "agent-loop"
+
+[send]
+name = "Send"
+group = "Graph basics"
+short = "Starts a node with its own private input. Several Sends make a map-reduce."
+how = "A conditional edge returns [Send('worker', item) for item in items]. The number of workers is decided at run time. A reducer collects the results."
+trap = "The worker receives only what the Send carries, not the full state. Pass everything it needs."
+docs = "langgraph/graph-api-send-command"
+lab = "research"
+
+[command]
+name = "Command"
+group = "Graph basics"
+short = "A return value that updates the state and chooses the next node in one go."
+how = "return Command(update={...}, goto='next'). With graph=Command.PARENT it jumps to a node of the parent graph, which is how handoffs work. Annotate the function with Command[Literal['next']] so the drawing shows the edge."
+trap = "Using it where a plain conditional edge is enough. Command hides the control flow inside the node."
+docs = "langgraph/graph-api-send-command"
+lab = "handoffs"
+
+[overwrite]
+name = "Overwrite"
+group = "Graph basics"
+short = "Writes a value directly and skips the reducer of the key."
+how = "return {'items': Overwrite([])} clears a list that otherwise only grows. Useful at the start of a new request on an old thread."
+trap = "Two Overwrites of one key in the same super-step raise an error."
+docs = "langgraph/graph-api-state"
+lab = "human-in-the-loop"
+
+[runtime-context]
+name = "Runtime context"
+group = "Graph basics"
+short = "Read-only facts about one run, such as the user id or a database handle."
+how = "Declare context_schema, pass context=... when you invoke, and read runtime.context in a node. It is not part of the state and is not saved in checkpoints."
+trap = "Letting the model fill in the user id as a tool argument. Take identity from the context, never from model output."
+docs = "langgraph/graph-api"
+lab = "memory"
+
+[recursion-limit]
+name = "Recursion limit"
+group = "Graph basics"
+short = "The most super-steps one run may take. It stops endless loops."
+how = "Pass recursion_limit at the top level of the config, not under configurable. Beyond it LangGraph raises GraphRecursionError. RemainingSteps in the state lets a node finish politely before that. The default has been above 10,000 since version 1.0.6, so set your own."
+trap = "Thinking it counts model calls. It counts super-steps: a tool round costs two."
+docs = "langgraph/graph-api-control-flow"
+lab = "agent-loop"
+
+# ---------------------------------------------------------------- Agents and tools
+[agent]
+name = "Agent"
+group = "Agents and tools"
+short = "A model in a loop that chooses its next step itself, by asking for tools."
+how = "Call the model, run the tools it asks for, add the results to the messages, repeat until it asks for none. In LangGraph that is two nodes and one conditional edge. create_agent from LangChain builds the same graph for you."
+trap = "Using an agent where the steps are known. A fixed workflow is cheaper, faster and easier to test."
+docs = "langgraph/workflows-agents"
+lab = "agent-loop"
+
+[workflow-vs-agent]
+name = "Workflow or agent"
+group = "Agents and tools"
+short = "In a workflow your code decides the path. In an agent the model decides it."
+how = "Start with a workflow if you can draw the steps. Use an agent if the number and order of steps depend on what it finds. Many good systems are a workflow with one agentic node."
+trap = "Calling everything an agent in an interview. Say who decides the next step, then name the pattern."
+docs = "langgraph/workflows-agents"
+lab = "workflows"
+
+[messages]
+name = "Messages"
+group = "Agents and tools"
+short = "The conversation as a list: system, human, AI and tool messages."
+how = "MessagesState has one key, messages, with the add_messages reducer. An AI message can carry tool_calls. Each needs exactly one ToolMessage with the same tool_call_id."
+trap = "A tool call without its result. Model APIs reject such a history. It happens after a crash, careless trimming or a handoff."
+docs = "langgraph/graph-api"
+lab = "agent-loop"
+
+[tool-calling]
+name = "Tool calling"
+group = "Agents and tools"
+short = "The model returns a tool name and arguments. Your code runs the tool."
+how = "bind_tools sends each tool's name, description and argument schema with the request. The model never executes anything. It can ask for several tools in one reply."
+trap = "Vague tool descriptions. The description is the only thing the model knows about a tool, so write when to use it and what it returns."
+docs = "langgraph/workflows-agents"
+lab = "agent-loop"
+
+[tool-node]
+name = "ToolNode"
+group = "Agents and tools"
+short = "A ready-made node that runs all tool calls of the last AI message in parallel."
+how = "It matches names, validates arguments, injects state, store or runtime into tools that ask for them, and returns the ToolMessages. A tool may return a Command to update the state."
+trap = "Tools with side effects that are not safe in parallel."
+docs = "langgraph/workflows-agents"
+lab = "agent-loop"
+
+[tool-error]
+name = "Errors the model can fix"
+group = "Agents and tools"
+short = "Give a failed tool call back to the model as a message instead of failing the run."
+how = "The model reads the error and corrects its arguments. Write errors for that reader: what was wrong and what is allowed."
+trap = "Swallowing every exception this way. A bug or an outage is not something the model can fix, and it will try again and again."
+docs = "langgraph/fault-tolerance"
+lab = "agent-loop"
+
+[structured-output]
+name = "Structured output"
+group = "Agents and tools"
+short = "The model answers with data that follows a schema, not with free text."
+how = "model.with_structured_output(MyPydanticModel). Use it for every decision that code reads: routes, grades, plans. Describe the fields, because the model sees those descriptions."
+trap = "Trusting valid shape as correct content. The schema guarantees an integer, not the right integer."
+docs = "langgraph/workflows-agents"
+lab = "workflows"
+
+[prompt-chaining]
+name = "Prompt chaining"
+group = "Agents and tools"
+short = "Split a task into fixed steps, each with its own model call."
+how = "The output of one node is the input of the next. You can check the result between steps and stop early."
+trap = "Chaining what one good prompt can do. Each step adds latency and a chance to lose information."
+docs = "langgraph/workflows-agents"
+lab = "workflows"
+
+[routing]
+name = "Routing"
+group = "Agents and tools"
+short = "Classify the input first, then send it to a branch made for it."
+how = "A small structured model call returns the class, and a conditional edge picks the branch. Each branch keeps a short, focused prompt."
+trap = "No branch for unclear input. Add a default or ask the person."
+docs = "langgraph/workflows-agents"
+lab = "workflows"
+
+[evaluator-optimizer]
+name = "Evaluator and optimizer"
+group = "Agents and tools"
+short = "One call writes, another judges, and the loop repeats until the result is good enough."
+how = "The judge returns a score and concrete advice as structured output. The writer gets the last draft and the advice. Always limit the rounds."
+trap = "A vague standard. If you cannot say what good means, the judge cannot either, and the loop only costs money."
+docs = "langgraph/workflows-agents"
+lab = "workflows"
+
+[orchestrator-worker]
+name = "Orchestrator and workers"
+group = "Agents and tools"
+short = "One node plans the parts, workers do them in parallel, one node combines the results."
+how = "The planner returns a list, Send starts one worker per item, a reducer collects, and a last node writes. Unlike fixed parallel branches, the parts are not known before the run."
+trap = "Parts that depend on each other. Workers cannot see each other, so they repeat or contradict."
+docs = "langgraph/workflows-agents"
+lab = "research"
+
+[reflection]
+name = "Reflection"
+group = "Agents and tools"
+short = "The system looks at its own findings, names what is missing, and goes on or stops."
+how = "After the workers finish, a model call compares the findings with the question and returns follow-up tasks. A conditional edge starts another round or goes to writing."
+trap = "No limit on rounds. A model can nearly always think of one more thing to check."
+docs = "langgraph/workflows-agents"
+lab = "research"
+
+[rag]
+name = "Agentic RAG"
+group = "Agents and tools"
+short = "Retrieval as a decision: whether to search, whether the results fit, and whether to search again."
+how = "Plain RAG always retrieves once. The agentic version grades the documents, rewrites the query if they do not fit, and only then answers from them."
+trap = "Answering from weak documents. If the grade stays bad, say that nothing was found."
+docs = "langgraph/agentic-rag"
+lab = "agentic-rag"
+
+[middleware]
+name = "Middleware"
+group = "Agents and tools"
+short = "Hooks around the steps of create_agent: before and after the model, and around each call."
+how = "before_model and after_model become nodes in the graph. wrap_model_call and wrap_tool_call surround a call, for retries, fallbacks or caching. Ready-made ones cover summaries, approval, limits and personal data."
+trap = "Order matters. before hooks run in list order, after hooks in reverse, and wrap hooks nest like brackets."
+docs = "langchain/middleware/overview"
+lab = "middleware"
+
+[guardrail]
+name = "Guardrail"
+group = "Agents and tools"
+short = "A check that code enforces on input, output or actions, whatever the model wants."
+how = "Cheap fixed rules first, such as patterns, allow lists and limits. Then a model as judge for what rules cannot see. Risky actions need a person."
+trap = "Writing the rule only into the prompt. A prompt asks, code enforces."
+docs = "langchain/guardrails"
+lab = "middleware"
+
+# ---------------------------------------------------------------- Memory
+[short-term-memory]
+name = "Short-term memory"
+group = "Memory"
+short = "What the agent knows inside one conversation: the state of one thread."
+how = "A checkpointer saves the state after each super-step under the thread_id. The next message with the same thread_id continues from it, so earlier messages are there again."
+trap = "Letting the message list grow forever. It costs more on every call and finally does not fit. Trim or summarise."
+docs = "langgraph/add-memory"
+lab = "memory"
+
+[long-term-memory]
+name = "Long-term memory"
+group = "Memory"
+short = "What the agent knows across conversations: items in a store, usually for each user."
+how = "Nodes call runtime.store.asearch and aput with a namespace such as (user_id, 'facts'). It holds facts (semantic), past experiences (episodic) and learned instructions (procedural)."
+trap = "Saving everything. Store few lasting facts, update them under a stable key, and let people see and delete them."
+docs = "langgraph/stores"
+lab = "memory"
+
+[thread]
+name = "Thread"
+group = "Memory"
+short = "One conversation or job, named by its thread_id."
+how = "config = {'configurable': {'thread_id': '42'}}. Same id: the state continues. New id: empty state. The thread is the key under which the checkpointer saves."
+trap = "Using the user id as thread id. Then all conversations of a person run into one. Also check that a thread belongs to the person who asks for it."
+docs = "langgraph/checkpointers"
+lab = "memory"
+
+[checkpointer]
+name = "Checkpointer"
+group = "Memory"
+short = "Saves the state of a thread at every super-step."
+how = "graph.compile(checkpointer=...). It makes four things possible: conversation memory, human in the loop, time travel and recovery after a crash. InMemorySaver for tests, SQLite for one machine, Postgres for production."
+trap = "InMemorySaver in production. Everything is gone after a restart, and a second server cannot see it."
+docs = "langgraph/checkpointers"
+lab = "memory"
+
+[store]
+name = "Store"
+group = "Memory"
+short = "A key-value database for memories that outlive a thread."
+how = "graph.compile(store=...). Items are JSON under a namespace and a key. Search by namespace, by filter, or by meaning if the store has an index."
+trap = "Confusing it with the checkpointer. The checkpointer writes by itself. The store holds only what your code puts there."
+docs = "langgraph/stores"
+lab = "memory"
+
+[namespace]
+name = "Namespace"
+group = "Memory"
+short = "A tuple that works like a folder path for items in the store."
+how = "('ana', 'facts') keeps Ana's facts apart from others. A search covers everything below the prefix."
+trap = "Building the namespace from something the model wrote. One wrong id shows a person the memories of another."
+docs = "langgraph/stores"
+lab = "memory"
+
+[semantic-search]
+name = "Semantic search in the store"
+group = "Memory"
+short = "Finds memories by meaning instead of by exact key."
+how = "Create the store with index={'embed': ..., 'dims': ...}, then call search with query=... The result has a score. This lab uses a toy embedding that compares words, so it finds similar words, not similar meaning."
+trap = "Search always returns the nearest items, even when none fits. Look at the score or let the model ignore them."
+docs = "langgraph/stores"
+lab = "memory"
+
+[message-trimming]
+name = "Trimming and summarising"
+group = "Memory"
+short = "Keeps the conversation inside the context window."
+how = "Trim: send only the last messages to the model. Delete: return RemoveMessage(id=...). Summarise: replace old messages with a summary in its own key."
+trap = "Cutting between a tool call and its result. Keep such pairs together."
+docs = "langgraph/add-memory"
+lab = "memory"
+
+# ---------------------------------------------------------------- Persistence and control
+[checkpoint]
+name = "Checkpoint"
+group = "Persistence and control"
+short = "A snapshot of the thread at a super-step boundary."
+how = "It holds the values, which nodes come next, metadata with step and source, and a link to its parent. graph.get_state(config) returns the latest one as a StateSnapshot."
+trap = "Expecting a checkpoint in the middle of a node. There is none. Split the node or use @task."
+docs = "langgraph/checkpointers"
+lab = "time-travel"
+
+[state-history]
+name = "State history"
+group = "Persistence and control"
+short = "All checkpoints of a thread, newest first."
+how = "graph.get_state_history(config). Useful for debugging: you see exactly what a node received."
+trap = "Checkpoints add up and hold personal data. Plan how long you keep them."
+docs = "langgraph/checkpointers"
+lab = "time-travel"
+
+[replay]
+name = "Replay"
+group = "Persistence and control"
+short = "Runs the graph again from an earlier checkpoint."
+how = "graph.invoke(None, old_snapshot.config). Nodes before the checkpoint are skipped. Nodes after it really run again, with new model calls and new side effects."
+trap = "Taking replay for a recording. It executes again, so results may differ and mails are sent again."
+docs = "langgraph/use-time-travel"
+lab = "time-travel"
+
+[fork]
+name = "Fork"
+group = "Persistence and control"
+short = "Changes the state at an earlier checkpoint and continues from there on a new branch."
+how = "new = graph.update_state(old.config, {'topic': 'cats'}), then graph.invoke(None, new). The original history stays as it was."
+trap = "update_state goes through reducers. A list with operator.add grows instead of being replaced."
+docs = "langgraph/use-time-travel"
+lab = "time-travel"
+
+[as-node]
+name = "as_node"
+group = "Persistence and control"
+short = "Tells update_state which node the change should count as."
+how = "It decides what runs next: the update is treated as if that node had just finished. LangGraph usually infers it. Give it after parallel branches or on a fresh thread."
+trap = "A wrong as_node skips nodes silently."
+docs = "langgraph/use-time-travel"
+lab = "time-travel"
+
+[durability]
+name = "Durability mode"
+group = "Persistence and control"
+short = "When checkpoints are written: 'sync', 'async' or 'exit'."
+how = "sync waits for the write before the next super-step. async writes while the next one runs. exit writes only at the end, which is fast but loses progress in a crash."
+trap = "exit together with expensive or irreversible steps."
+docs = "langgraph/checkpointers"
+lab = "time-travel"
+
+[interrupt]
+name = "Interrupt"
+group = "Persistence and control"
+short = "Pauses the graph inside a node and waits for a person, for seconds or for days."
+how = "answer = interrupt({...}). The payload goes to the caller, the state is saved, and no process has to wait. The value you resume with becomes the return value."
+trap = "try/except around interrupt(). It works by raising an exception, and a broad except swallows the pause."
+docs = "langgraph/interrupts"
+lab = "human-in-the-loop"
+
+[command-resume]
+name = "Command(resume=...)"
+group = "Persistence and control"
+short = "The answer to a waiting interrupt."
+how = "graph.invoke(Command(resume=value), config) with the same thread_id. With several interrupts pass {interrupt_id: value}. A response_schema validates the answer."
+trap = "A new thread_id. Then there is nothing to resume."
+docs = "langgraph/interrupts"
+lab = "human-in-the-loop"
+
+[node-rerun]
+name = "A node starts again on resume"
+group = "Persistence and control"
+short = "After an interrupt the node runs from its first line, not from the interrupt() line."
+how = "interrupt() then returns the saved answer at once. Everything above it has run twice. Several interrupts in one node are matched by order."
+trap = "A side effect above interrupt(), or interrupts whose number or order can change between runs."
+docs = "langgraph/interrupts"
+lab = "human-in-the-loop"
+
+[idempotency]
+name = "Idempotency"
+group = "Persistence and control"
+short = "Doing the same thing twice has the same effect as doing it once."
+how = "Nodes run at least once, not exactly once: retry, resume and replay repeat them. Use a key that comes from saved state, such as charge:order-17, and a service that honours it. Or put the side effect in its own node after the interrupt."
+trap = "Creating the key inside the same node. After a crash the retry makes a new one, and the card is charged twice."
+docs = "langgraph/fault-tolerance"
+lab = "fault-tolerance"
+
+[retry]
+name = "Retry policy"
+group = "Persistence and control"
+short = "Runs a failed node again, with growing pauses."
+how = "add_node(..., retry_policy=RetryPolicy(max_attempts=3, retry_on=...)). By default it skips typical programming errors such as ValueError and also RuntimeError and OSError. runtime.execution_info.node_attempt tells the attempt."
+trap = "Retrying what cannot succeed. A wrong argument stays wrong."
+docs = "langgraph/fault-tolerance"
+lab = "fault-tolerance"
+
+[timeout]
+name = "Node timeout"
+group = "Persistence and control"
+short = "Limits how long one attempt of a node may take."
+how = "timeout=TimeoutPolicy(run_timeout=..., idle_timeout=...). The idle limit restarts whenever the node shows progress. NodeTimeoutError can be retried. Works only for async nodes."
+trap = "A timeout does not tell whether the other side finished. The payment may have gone through."
+docs = "langgraph/fault-tolerance"
+lab = "fault-tolerance"
+
+[error-handler]
+name = "Error handler"
+group = "Persistence and control"
+short = "A function that runs when a node has failed for good, to clean up and go on."
+how = "add_node(..., error_handler=fn). It receives the state and a NodeError and may return Command(update=..., goto=...). This is the saga pattern: undo earlier steps instead of leaving half an order."
+trap = "Handling errors you do not understand. Let a bug fail the run so that you see it."
+docs = "langgraph/fault-tolerance"
+lab = "fault-tolerance"
+
+[pending-writes]
+name = "Pending writes"
+group = "Persistence and control"
+short = "Results of nodes that finished in a super-step where another node failed."
+how = "They are saved at once, before the super-step is complete. When you continue, the finished nodes do not run again."
+trap = "Expecting them after durability='exit' in a hard crash. Nothing was written yet."
+docs = "langgraph/checkpointers"
+lab = "fault-tolerance"
+
+[durable-execution]
+name = "Durable execution"
+group = "Persistence and control"
+short = "A run that stops can go on later, on another machine, from its last checkpoint."
+how = "graph.invoke(None, config) with the same thread_id continues unfinished work. A new input would start at the entry point again."
+trap = "Sending the original input again after a crash. That starts over on top of the old state."
+docs = "langgraph/checkpointers"
+lab = "fault-tolerance"
+
+[functional-api]
+name = "Functional API"
+group = "Persistence and control"
+short = "Checkpoints, interrupts and streaming for ordinary Python functions."
+how = "@entrypoint marks the workflow, @task a step whose result is saved. `previous` is the short-term memory, and entrypoint.final separates what is returned from what is saved. It uses the same runtime as the Graph API."
+trap = "No picture of the flow and coarser time travel. Choose the Graph API when structure should be visible."
+docs = "langgraph/functional-api"
+lab = "functional-api"
+
+[task]
+name = "@task"
+group = "Persistence and control"
+short = "A step whose result is saved, so a resume does not repeat it."
+how = "Calling a task returns a future. Start several and await them together to run in parallel. Works inside nodes of a graph too."
+trap = "Results must be serialisable, because they go into the checkpoint."
+docs = "langgraph/functional-api"
+lab = "functional-api"
+
+[determinism]
+name = "Determinism"
+group = "Persistence and control"
+short = "On resume an entrypoint runs again from the top, so it must take the same path."
+how = "Put everything random or time-dependent inside a @task: its saved result is used again. Then the replay reaches the same interrupt with the same data."
+trap = "if random() or datetime.now() directly in the entrypoint. The resume can take another branch."
+docs = "langgraph/functional-api"
+lab = "functional-api"
+
+# ---------------------------------------------------------------- Many agents
+[subgraph-as-node]
+name = "Subgraph as a node"
+group = "Many agents"
+short = "A compiled graph passed to add_node. Parent and child share some keys."
+how = "LangGraph passes the shared keys in and merges them back. Keys that only the child has stay inside."
+trap = "A shared list with an add reducer. The child returns its whole list, and the parent adds it to what it already had. Everything appears twice."
+docs = "langgraph/use-subgraphs"
+lab = "subgraphs"
+
+[subgraph-in-node]
+name = "Subgraph called in a node"
+group = "Many agents"
+short = "A node calls another graph with ainvoke and translates the state both ways."
+how = "Use it when the two have different keys. The child gets exactly what you pass, which keeps its context small."
+trap = "Calling several subgraphs in one node. If the last one fails or interrupts, the node runs again and repeats the first ones."
+docs = "langgraph/use-subgraphs"
+lab = "subgraphs"
+
+[subgraph-persistence]
+name = "Subgraph persistence"
+group = "Many agents"
+short = "Whether a subgraph remembers earlier calls. Set by compile(checkpointer=...)."
+how = "None, the default: fresh on each call, interrupts work. True: it remembers on this thread. False: no checkpoints and no interrupts, like a plain function."
+trap = "True with parallel calls to the same subgraph. They write to one namespace and collide."
+docs = "langgraph/use-subgraphs"
+lab = "subgraphs"
+
+[checkpoint-namespace]
+name = "Checkpoint namespace"
+group = "Many agents"
+short = "Says which graph a checkpoint or stream event belongs to."
+how = "Empty for the root, 'node:task_id' for a subgraph, joined with | when nested. Stream with subgraphs=True to receive the inner events."
+trap = "Forgetting subgraphs=True and wondering why the tokens of an inner agent never arrive."
+docs = "langgraph/checkpointers"
+lab = "subgraphs"
+
+[supervisor]
+name = "Supervisor with subagents"
+group = "Many agents"
+short = "One main agent talks to the person and calls the others as tools."
+how = "Each subagent is wrapped in a tool: a question goes in, a final answer comes out. The supervisor sees only the answers, so its context stays small, and subagents can run in parallel."
+trap = "Too little in the question. The subagent sees nothing of the conversation, so the supervisor must write a complete task."
+docs = "langchain/multi-agent/subagents"
+lab = "supervisor"
+
+[handoff]
+name = "Handoff"
+group = "Many agents"
+short = "One agent passes the conversation to another, which then talks to the person directly."
+how = "A tool returns Command(goto='billing', graph=Command.PARENT, update=...). The state remembers the active agent, so the next message goes straight to it."
+trap = "A history the model API rejects. Pass on the AI message with the tool call together with a ToolMessage that answers it."
+docs = "langchain/multi-agent/handoffs"
+lab = "handoffs"
+
+[context-isolation]
+name = "Context isolation"
+group = "Many agents"
+short = "Each agent sees only what it needs."
+how = "The main reason for several agents is not talent but clean context: fewer tools, shorter prompts, no irrelevant history. It also allows parallel work and separate ownership."
+trap = "More agents by default. Each border loses information and adds calls. Start with one agent and split when you can name the reason."
+docs = "langchain/multi-agent/index"
+lab = "supervisor"
+
+# ---------------------------------------------------------------- Watching and running
+[streaming]
+name = "Streaming"
+group = "Watching and running"
+short = "Events while the graph runs, instead of one result at the end."
+how = "graph.astream(..., stream_mode=[...], version='v2'). values: full state. updates: changes. messages: tokens. custom: your own data. tasks: start and end of nodes. checkpoints: snapshots. debug: tasks and checkpoints together."
+trap = "Sending raw events to a browser. Internal state and prompts may be in them."
+docs = "langgraph/streaming"
+lab = "agent-loop"
+
+[observability]
+name = "Observability"
+group = "Watching and running"
+short = "Seeing afterwards what each node, model call and tool call received and returned."
+how = "A trace is a tree of timed steps with inputs, outputs, tokens and errors. LangSmith records it when LANGSMITH_TRACING=true and a key are set. This page builds the same from stream events and callbacks, and keeps it on this machine."
+trap = "Traces contain what people wrote. Decide about redaction, access and retention before going live."
+docs = "langgraph/observability"
+lab = "research"
+
+[human-plan-approval]
+name = "Approve the plan"
+group = "Watching and running"
+short = "Let a person correct the plan before the expensive work starts."
+how = "An interrupt between planning and the workers shows the plan and accepts an edited one. Changing three lines here is cheaper than a wrong report."
+trap = "Asking for approval at every step. People stop reading and click yes."
+docs = "langgraph/interrupts"
+lab = "research"
