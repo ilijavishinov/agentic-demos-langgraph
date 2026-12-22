@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>LangGraph Lab</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><path d='M8 16 L24 8 M8 16 L24 24' stroke='%23257de0' stroke-width='3'/><circle cx='8' cy='16' r='5' fill='%23257de0'/><circle cx='24' cy='8' r='5' fill='%23f47230'/><circle cx='24' cy='24' r='5' fill='%2300b894'/></svg>">
+  <link rel="stylesheet" href="style.css">
+  <script>
+    // Before the first paint, so that the page does not flash in the wrong theme.
+    const theme = localStorage.getItem("theme");
+    if (theme) document.documentElement.dataset.theme = theme;
+  </script>
+</head>
+<body>
+  <nav id="side" aria-label="Labs"></nav>
+  <main id="main"></main>
+  <div id="grip" role="separator" aria-orientation="vertical" aria-label="Resize the panel" tabindex="0"></div>
+  <aside id="panel" aria-label="Observability">
+    <section id="map" aria-label="Graph"></section>
+    <div id="scrub"></div>
+    <div id="tabs" role="tablist"></div>
+    <section id="tab" role="tabpanel" tabindex="0"></section>
+  </aside>
+  <dialog id="card"></dialog>
+  <script type="module" src="app.js"></script>
+</body>
+</html>

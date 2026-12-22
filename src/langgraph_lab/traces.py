@@ -37,8 +37,9 @@ class Traces:
 
     def threads(self, lab: str) -> list[dict[str, Any]]:
         rows = self.db.execute(
-            """SELECT thread, MIN(created), COUNT(*), request FROM runs
-               WHERE lab = ? GROUP BY thread ORDER BY MAX(created) DESC LIMIT 30""",
+            """SELECT thread, MIN(created), COUNT(*),
+                 (SELECT request FROM runs AS r WHERE r.thread = runs.thread ORDER BY id LIMIT 1)
+               FROM runs WHERE lab = ? GROUP BY thread ORDER BY MAX(id) DESC LIMIT 30""",
             (lab,),
         )
         return [

@@ -14,6 +14,7 @@ from pathlib import Path
 from typing import Any
 
 from langgraph.checkpoint.sqlite.aio import AsyncSqliteSaver
+from langgraph.errors import InvalidUpdateError
 from starlette.applications import Starlette
 from starlette.exceptions import HTTPException
 from starlette.middleware import Middleware
@@ -234,7 +235,12 @@ async def thread(request: HttpRequest) -> JSONResponse:
         }
         async for s in built.graph.aget_state_history(config, limit=100)
     ]
-    now = await built.graph.aget_state(config)
+    try:
+        now = await built.graph.aget_state(config)
+        values, following, interrupts = to_json(now.values), list(now.next), now.interrupts
+    except InvalidUpdateError:
+        # The saved writes of the open step contradict each other. Show the last good checkpoint.
+        values, following, interrupts = history[0]["values"], history[0]["next"], ()
     inner: dict[str, int] = {}
     async for saved in request.app.state.checkpointer.alist(config, limit=500):
         name = saved.config["configurable"].get("checkpoint_ns", "")
@@ -243,9 +249,9 @@ async def thread(request: HttpRequest) -> JSONResponse:
         {
             "lab": lab.id,
             "runs": traces.runs(thread_id) if request.query_params.get("runs") else [],
-            "values": to_json(now.values),
-            "next": list(now.next),
-            "interrupts": [present(i) for i in now.interrupts],
+            "values": values,
+            "next": following,
+            "interrupts": [present(i) for i in interrupts],
             "checkpoints": history,
             "namespaces": inner,
         }

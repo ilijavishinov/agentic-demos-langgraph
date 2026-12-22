@@ -100,7 +100,11 @@ def build(setup: Setup) -> Built:
     graph.add_edge("finish", END)
     return Built(
         graph.compile(checkpointer=setup.checkpointer),
-        extra_edges=[("charge_card", "release_stock"), ("release_stock", END)],
+        extra_edges=[
+            ("charge_card", "__error_handler__charge_card"),
+            ("__error_handler__charge_card", "release_stock"),
+            ("release_stock", END),
+        ],
     )
 
 

@@ -102,7 +102,7 @@ def make_researcher(setup: Setup):
         found = [
             s for m in state["messages"] if isinstance(m, ToolMessage) for s in m.artifact or []
         ]
-        sources = [*{s["url"]: s for s in found}.values()]
+        sources = [*{(s["title"], s["url"]): s for s in found}.values()]
         listing = "\n".join(f"[{i}] {s['title']}: {s['text']}" for i, s in enumerate(sources, 1))
         note = await condenser.ainvoke(
             f"CONDENSE the facts for this task: {state['task']}\n{listing}"
