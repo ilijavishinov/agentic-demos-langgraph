@@ -9,7 +9,7 @@ import pytest
 from conftest import notes, started
 from langgraph.errors import NodeError
 from langgraph.graph import START, StateGraph
-from langgraph.types import Command
+from langgraph.types import Command, Send
 
 from langgraph_lab.labs import LABS, code_mode, cost_router, injection, mcp
 
@@ -65,8 +65,13 @@ def test_investigators_run_in_one_step_and_a_second_round_follows(page):
 
 def test_a_hanging_source_is_reported_and_weigh_runs_once(page):
     events = run_try(page, "incident", 2)
-    assert started(events).count("weigh") == 1
-    assert started(events).count("second_source") == 1
+    names = started(events)
+    # Up to the end. A second `weigh` would come after the first question.
+    events = answer(page, events, "incident", {"action": "approve"}, {"trouble": "hang"})
+    names += started(events)
+    assert events[-1]["status"] == "done"
+    assert names.count("weigh") == 1
+    assert names.count("second_source") == 1
     rows = {e["source"]: e["because"] for e in page.state()["values"]["evidence"]}
     assert set(rows) == {"deploys", "database", "status_page"}
     assert "test payment" in rows["status_page"]
@@ -74,7 +79,13 @@ def test_a_hanging_source_is_reported_and_weigh_runs_once(page):
 
 @pytest.mark.parametrize(
     ("branch", "defer", "joins"),
-    [("longer", False, 2), ("longer", True, 1), ("handler", False, 1), ("handler", True, 1)],
+    [
+        ("longer", False, 2),
+        ("longer", True, 1),
+        ("handler", False, 1),
+        ("handler", True, 1),
+        ("send", True, 2),  # If this becomes 1, LangGraph has changed: update the notes.
+    ],
 )
 def test_defer_matters_only_for_branches_with_an_extra_step(branch, defer, joins):
     class S(TypedDict):
@@ -83,7 +94,7 @@ def test_defer_matters_only_for_branches_with_an_extra_step(branch, defer, joins
     def long(state):
         if branch == "handler":
             raise ValueError
-        return Command(goto="extra")
+        return Command(goto=Send("extra", {}) if branch == "send" else "extra")
 
     def handler(state, error: NodeError):
         return Command(goto="join")

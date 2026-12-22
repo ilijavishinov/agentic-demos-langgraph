@@ -61,6 +61,7 @@ class Verdict(BaseModel):
 class State(TypedDict):
     alert: str
     evidence: Annotated[list[dict[str, str]], operator.add]
+    unanswered: Annotated[list[dict[str, str]], operator.add]
     round: NotRequired[int]
     theories: NotRequired[list[dict[str, str]]]
     cause: NotRequired[str]
@@ -112,14 +113,16 @@ def build(setup: Setup) -> Built:
         """A source that is down must not stop the investigation."""
         if theory["source"] in SECOND_SOURCES:
             teach(f"{theory['source']} did not answer. Another source is asked.", "error-handler")
-            return Command(goto=Send("second_source", theory))
+            # A plain goto. `weigh` would not wait for a Send, in spite of its `defer`.
+            return Command(update={"unanswered": [theory]}, goto="second_source")
         row = {**_plain(theory), "supports": "unclear", "because": "The source did not answer."}
         return Command(update={"evidence": [row]}, goto="weigh")
 
-    async def second_source(theory: dict[str, str]) -> dict:
+    async def second_source(state: State) -> dict:
         """Makes this branch one step longer than the others. That is why `weigh` needs `defer`."""
         await work(0.7)
-        return {"evidence": [await check(theory, SECOND_SOURCES[theory["source"]])]}
+        checks = [check(t, SECOND_SOURCES[t["source"]]) for t in state["unanswered"]]
+        return {"evidence": await asyncio.gather(*checks), "unanswered": Overwrite([])}
 
     async def weigh(state: State) -> Command[Literal["suspect", "approve", "report"]]:
         rows = "\n".join(
@@ -163,14 +166,15 @@ def build(setup: Setup) -> Built:
         lines = [f"**Cause:** {state['cause'] or 'not found, a person has to take over'}", ""]
         lines += ["| Theory | Source | Holds | Because |", "| - | - | - | - |"]
         lines += [
-            f"| {e['claim']} | {e['source']} | {e['supports']} | {e['because']} |"
+            f"| {e['claim']} | {e['source'].replace('_', ' ')} | {e['supports']} | {e['because']} |"
             for e in state["evidence"]
         ]
         result = state.get("report") or "Nothing was changed."
         return {"report": "\n".join(lines) + f"\n\n**Repair:** {result}"}
 
     async def receive(state: State) -> dict:
-        return {"evidence": Overwrite([]), "round": 0, "cause": "", "action": "", "report": ""}
+        empty = {"evidence": Overwrite([]), "unanswered": Overwrite([])}
+        return {**empty, "round": 0, "cause": "", "action": "", "report": ""}
 
     graph = StateGraph(State)
     graph.add_node(receive)

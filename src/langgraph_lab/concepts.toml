@@ -671,7 +671,7 @@ name = "Deferred node"
 group = "Graph basics"
 short = "A node with defer=True waits until no other task is due."
 how = "add_node(weigh, defer=True). Without it, a node runs one super-step after any of its predecessors, so branches of different length would start it more than once."
-trap = "Thinking that you need it for Send. Equal branches from Send end in the same super-step. You need it when one branch takes an extra super-step."
+trap = "Thinking that you need it for Send. Equal branches from Send end in the same super-step. You need it when one branch takes an extra super-step. And in LangGraph 1.3.6 it does not wait for a pending Send, only for normal edges and goto."
 docs = "langgraph/graph-api-control-flow"
 lab = "incident"
 

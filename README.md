@@ -94,7 +94,7 @@ The model is `claude-opus-5-6` with medium effort. The lab "Cost control" also u
 ## Development
 
 ```bash
-uv run pytest -n 4 -q     # 213 tests with the simulated model
+uv run pytest -n 4 -q     # 214 tests with the simulated model
 uv run ruff check src tests
 ```
 
