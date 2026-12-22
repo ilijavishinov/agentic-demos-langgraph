@@ -102,6 +102,9 @@ class Narrator:
         if e["interrupts"]:
             text = f"interrupt() paused {name}. The state is saved and nothing has to keep running."
             return [note(text, "interrupt", "warn")]
+        if e.get("cached"):
+            text = f"{name} did not run. The node cache already had the result for this input."
+            return [note(text, "node-cache", "good")]
         channels = self.channels.get(e["graph"], {})
         appended = [k for k in e["writes"] if channels.get(k, {}).get("kind") == "reducer"]
         replaced = [k for k in e["writes"] if k not in appended]

@@ -52,8 +52,9 @@ class Setup:
     options: dict[str, str]
     checkpointer: Any
     store: Any
-    # Returns a chat model. The argument is the rule-based stand-in for the simulated mode.
-    model: Callable[[Callable[..., Any]], Any]
+    # model(brain, small=False) returns a chat model. `brain` is the rule-based stand-in for the
+    # simulated mode, `small` asks for a cheaper model.
+    model: Callable[..., Any]
     live: bool = False
 
 

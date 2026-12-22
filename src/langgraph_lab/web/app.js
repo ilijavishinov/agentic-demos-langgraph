@@ -252,7 +252,7 @@ function problem(end, last) {
 function approval(waiting) {
   const fields = {};
   const answer = (action) => run("resume", { answers: { [waiting.id]: { action, ...(action === "edit" ? Object.fromEntries(Object.entries(fields).map(([k, f]) => [k, typeof waiting.editable[k] === "string" ? f.value : parse(f.value)])) : {}) } } });
-  const name = { approve: "Approve", edit: "Send with my changes", reject: "Reject" };
+  const name = { approve: "Approve", edit: waiting.actions.includes("approve") ? "Send with my changes" : "Send my answer", reject: "Reject" };
   return h("div", { class: "turn box wait" }, h("b", {}, waiting.question),
     Object.entries(waiting.details ?? {}).map(([k, v]) => h("div", { class: "small" }, `${k}: ${typeof v === "string" ? v : JSON.stringify(v)}`)),
     Object.entries(waiting.editable ?? {}).map(([k, v]) => {

@@ -34,6 +34,13 @@ EXPECTED = {
     ("functional-api", 0): "waiting",
     ("functional-api", 1): "waiting",
     ("middleware", 1): "waiting",
+    ("email-assistant", 2): "waiting",
+    ("email-assistant", 3): "waiting",
+    ("email-assistant", 4): "waiting",
+    ("incident", 0): "waiting",
+    ("incident", 1): "waiting",
+    ("incident", 2): "waiting",
+    ("mcp", 3): "waiting",
 }
 
 

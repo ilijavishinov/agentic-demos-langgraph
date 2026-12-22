@@ -59,6 +59,7 @@ class Recorder:
         self.count = 0
         self.narrator: Narrator | None = None
         self.tool_of_task: dict[str, str] = {}  # Which tool a tool node task is running.
+        self.open_tasks: dict[str, dict[str, Any]] = {}  # Started and not finished, by task id.
 
     def emit(self, type_: str, **data: Any) -> None:
         event = {"type": type_, "seq": self.count, "t": self.elapsed(), **data}
@@ -324,12 +325,11 @@ class Runner:
             nested = ""
             if not ns and data["name"] in built.subgraphs:
                 nested = "node" if _is_graph_node(built, data["name"]) else "call"
+            task = {**raw, "id": data["id"], "name": data["name"], "graph": graph_name}
+            recorder.open_tasks[data["id"]] = task
             recorder.emit(
                 "task_start",
-                **raw,
-                id=data["id"],
-                name=data["name"],
-                graph=graph_name,
+                **task,
                 input=to_json(data["input"]),
                 triggers=[str(t) for t in data["triggers"]],
                 has_subgraph=nested,
@@ -337,6 +337,7 @@ class Runner:
                 reused=data["id"] in finished,
             )
         elif mode == "tasks":
+            recorder.open_tasks.pop(data["id"], None)
             result = (
                 data["result"] if isinstance(data["result"], dict) else {"result": data["result"]}
             )
@@ -367,6 +368,27 @@ class Runner:
             recorder.emit("custom", **raw, data=to_json(data))
         else:
             recorder.emit(mode, **raw, data=to_json(data))
+            if mode == "updates" and (data.get("__metadata__") or {}).get("cached"):
+                self._close_cached(data, ns, recorder)
+
+    @staticmethod
+    def _close_cached(data: dict[str, Any], ns: list[str], recorder: Recorder) -> None:
+        """LangGraph reports no end for a task whose result came from the node cache."""
+        for name, result in data.items():
+            for task in list(recorder.open_tasks.values()):
+                if task["name"] == name and task["ns"] == ns:
+                    del recorder.open_tasks[task["id"]]
+                    result = result if isinstance(result, dict) else {"result": result}
+                    recorder.emit(
+                        "task_end",
+                        **task,
+                        result=to_json(result),
+                        writes=[k for k in result if not k.startswith("__")],
+                        error="",
+                        interrupts=[],
+                        cached=True,
+                    )
+                    break
 
 
 def _is_graph_node(built: Built, name: str) -> bool:

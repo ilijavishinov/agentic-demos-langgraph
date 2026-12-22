@@ -19,6 +19,11 @@ This page says in which order to use the labs, and what you should be able to ex
 | 3 | [Fault tolerance](#lab/fault-tolerance), [Subgraphs](#lab/subgraphs), [Functional API](#lab/functional-api) | retries, idempotency, durable execution, namespaces |
 | 4 | [Middleware](#lab/middleware), [Supervisor](#lab/supervisor), [Handoffs](#lab/handoffs) | guardrails, context isolation, multi-agent patterns |
 | 5 | [Deep research](#lab/research), [NL2SQL](#lab/nl2sql), [Agentic RAG](#lab/agentic-rag) | how the parts make a product, and why you chose them |
+| 6 | [Email assistant](#lab/email-assistant), [Incident investigator](#lab/incident), [Planner](#lab/planner) | ambient agents, hypotheses, plan-and-execute, `defer` |
+| 7 | [MCP tools](#lab/mcp), [Code mode](#lab/code-mode) | MCP, tool search, sandboxes |
+| 8 | [Evaluation harness](#lab/evals), [Prompt injection](#lab/injection), [Cost control](#lab/cost-router) | evals, judges, trust boundaries, caches, routing, budgets |
+
+If you have little time, take days 1, 2 and 8.
 
 ## LangGraph in one minute
 

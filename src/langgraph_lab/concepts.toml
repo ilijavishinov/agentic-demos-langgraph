@@ -619,3 +619,194 @@ how = "An interrupt between planning and the workers shows the plan and accepts 
 trap = "Asking for approval at every step. People stop reading and click yes."
 docs = "langgraph/interrupts"
 lab = "research"
+
+# ---------------------------------------------------------------- Use cases and planning
+[ambient-agent]
+name = "Ambient agent"
+group = "Agents and tools"
+short = "An agent that an event starts, such as a mail or an alert, and not a person in a chat."
+how = "A webhook or a schedule starts a run with the event as input. The agent works in the background and contacts you only when it has a reason. Interrupts and a checkpointer let it wait for days."
+trap = "Asking for every small thing. Then people click yes without reading, and the agent saves no time."
+docs = "langgraph/interrupts"
+lab = "email-assistant"
+
+[notify-question-review]
+name = "Notify, question, review"
+group = "Persistence and control"
+short = "Three ways in which an agent contacts a person: tell something, ask for a fact, or show an action before it happens."
+how = "Notify needs no pause. Question is an interrupt whose answer becomes a fact in the state. Review is an interrupt with approve, edit and reject."
+trap = "Using review for everything. A question for a missing fact is quicker than a wrong draft that you have to correct."
+docs = "langchain/human-in-the-loop"
+lab = "email-assistant"
+
+[procedural-memory]
+name = "Procedural memory"
+group = "Memory"
+short = "Long-term memory of how to do the work, such as rules of style. Facts are semantic memory, past events are episodic memory."
+how = "When a person corrects a draft, a model compares both texts and writes one general rule into the store. Later runs load the rules into the prompt."
+trap = "Saving every correction as a rule. The rules grow and contradict each other. Let the person see and delete them."
+docs = "concepts/memory"
+lab = "email-assistant"
+
+[hypothesis-testing]
+name = "Hypothesis testing"
+group = "Agents and tools"
+short = "The agent names several possible causes and looks for facts against each one before it decides."
+how = "One node writes the theories, Send checks each with its own source in parallel, and a last node weighs the evidence. If nothing is proven, a new round starts."
+trap = "Starting with one theory. The model then finds support for it everywhere."
+docs = "langgraph/workflows-agents"
+lab = "incident"
+
+[read-write-separation]
+name = "Reading apart from writing"
+group = "Persistence and control"
+short = "Nodes that look around cannot change anything. One small node writes, after an approval."
+how = "Give the investigating nodes read-only tools and credentials. Put the change into its own node behind an interrupt, and check its effect afterwards."
+trap = "One agent with all tools and a prompt that asks it to be careful. A prompt is not a permission."
+docs = "langgraph/interrupts"
+lab = "incident"
+
+[defer]
+name = "Deferred node"
+group = "Graph basics"
+short = "A node with defer=True waits until no other task is due."
+how = "add_node(weigh, defer=True). Without it, a node runs one super-step after any of its predecessors, so branches of different length would start it more than once."
+trap = "Thinking that you need it for Send. Equal branches from Send end in the same super-step. You need it when one branch takes an extra super-step."
+docs = "langgraph/graph-api-control-flow"
+lab = "incident"
+
+[plan-and-execute]
+name = "Plan and execute"
+group = "Agents and tools"
+short = "A model writes the whole plan as data first. Code then executes the steps."
+how = "Each step has an id, a tool and the ids that it needs. A scheduler node starts all steps whose needs are done with Send. It needs no model call to choose the next step."
+trap = "Following a plan that reality has overtaken. Add a check after each round."
+docs = "langgraph/workflows-agents"
+lab = "planner"
+
+[replanning]
+name = "Replanning"
+group = "Agents and tools"
+short = "Changing the rest of the plan when a result makes a step impossible."
+how = "A review node reads the results after each round. It drops steps and adds new ones, and keeps the results that are still good."
+trap = "Starting again from nothing, or replanning without a limit. Also forget results that were calculated from a dropped step."
+docs = "langgraph/workflows-agents"
+lab = "planner"
+
+[mcp]
+name = "Model Context Protocol (MCP)"
+group = "Agents and tools"
+short = "An open standard for how an application finds and calls tools of another program."
+how = "A server offers tools, resources and prompts. A client connects over stdio or HTTP, lists the tools and passes their definitions to the model. MCPAdapter from langchain.mcp turns them into LangChain tools."
+trap = "Trusting a server because it speaks MCP. Its descriptions go into your prompt, and its hints such as readOnlyHint are only claims. The client decides what is allowed."
+docs = "langchain/mcp"
+lab = "mcp"
+
+[tool-search]
+name = "Tool search"
+group = "Agents and tools"
+short = "The model starts with one search tool and loads only the definitions that it needs."
+how = "The catalogue stays outside of the prompt. The search tool returns names, the graph keeps them in the state, and the next model call gets those definitions."
+trap = "Using it for five tools. It costs one more model call, and a bad search hides the right tool."
+docs = "langchain/middleware/built-in"
+lab = "mcp"
+
+[code-mode]
+name = "Code mode"
+group = "Agents and tools"
+short = "The model writes one program that calls the tools. It does not call them one by one."
+how = "The program runs in a sandbox. It loops, filters and adds, and only what it prints goes back to the model. Also called programmatic tool calling."
+trap = "Losing control. Approval of single calls becomes harder, so check each tool call at the door of the sandbox."
+docs = "langchain/mcp"
+lab = "code-mode"
+
+[sandbox]
+name = "Sandbox"
+group = "Agents and tools"
+short = "A place where code of a model can run and cannot reach anything that you did not hand in."
+how = "List what is allowed, not what is forbidden. Limit time, memory, output and tool calls. Products use containers or small virtual machines without network and secrets."
+trap = "Python's exec with a list of forbidden words. There is always another way to write the forbidden thing."
+docs = "langchain/guardrails"
+lab = "code-mode"
+
+# ---------------------------------------------------------------- Quality, safety and cost
+[evaluation]
+name = "Evaluation (evals)"
+group = "Quality, safety and cost"
+short = "Fixed test cases with automatic grades for a system whose answers vary."
+how = "Run each case, grade with code where possible and with a model where not, and compare with the version of today. Production traces give new cases."
+trap = "Looking at the average only. A better average can hide cases that worked before and fail now."
+docs = "langchain/evals"
+lab = "evals"
+
+[llm-judge]
+name = "LLM as a judge"
+group = "Quality, safety and cost"
+short = "A model grades the answer of a model, for things that code cannot check."
+how = "Ask for one narrow yes or no with a reason, as structured output, and give it the source to compare with. Check some of its grades against grades of people."
+trap = "A question such as 'rate this from 1 to 10'. The numbers drift, and long answers win."
+docs = "langchain/evals"
+lab = "evals"
+
+[release-gate]
+name = "Release gate"
+group = "Quality, safety and cost"
+short = "A rule in code that decides from the evals whether a change may go live."
+how = "For example: no case that works today may break, and the total must rise. It runs in CI for each change of a prompt, a model or a tool."
+trap = "One run for each case. Models vary, so run important cases several times and set a limit for the pass rate."
+docs = "langchain/evals"
+lab = "evals"
+
+[prompt-injection]
+name = "Prompt injection"
+group = "Quality, safety and cost"
+short = "Text from outside contains orders, and the model follows them."
+how = "A model reads instructions and data as one text and cannot separate them reliably. Direct injection comes from the user. Indirect injection hides in a mail, a web page or a tool result."
+trap = "Believing that a better prompt solves it. It lowers the rate, but only a design that limits the damage holds."
+docs = "langchain/guardrails"
+lab = "injection"
+
+[trust-boundary]
+name = "Trust boundary"
+group = "Quality, safety and cost"
+short = "The line between text that may give orders and text that is only data."
+how = "A model without tools reads the untrusted text and fills a strict form. Only the form crosses the line. Ids come from your database and not from the text."
+trap = "A free text field in the form, such as `summary`. The order travels through it."
+docs = "langchain/guardrails"
+lab = "injection"
+
+[model-routing]
+name = "Model routing"
+group = "Quality, safety and cost"
+short = "Easy requests go to a cheap model and hard ones to a strong model."
+how = "Either a classifier chooses first, or the cheap model tries and hands over when it is unsure (a cascade). Both are a conditional edge."
+trap = "Trusting the small model's own feeling of being sure. Measure with evals how often it is sure and wrong."
+docs = "langchain/models"
+lab = "cost-router"
+
+[node-cache]
+name = "Node cache"
+group = "Quality, safety and cost"
+short = "LangGraph saves the result of a node and uses it again for the same input."
+how = "add_node(..., cache_policy=CachePolicy(key_func=..., ttl=600)) and compile(cache=InMemoryCache()). It works across threads. A checkpoint is different: it belongs to one thread."
+trap = "Caching a node whose result depends on the user but whose key does not. One user then sees the answer of another. Also: the whole update is repeated, even a price in it."
+docs = "langgraph/graph-api-nodes"
+lab = "cost-router"
+
+[fallback-model]
+name = "Fallback"
+group = "Quality, safety and cost"
+short = "What the system does when a model or a provider does not answer."
+how = "Retry short problems first. Then an error handler uses another model or a simpler answer, and says so."
+trap = "A silent fallback. Quality falls and nobody knows why. Write it into the trace and the answer."
+docs = "langgraph/fault-tolerance"
+lab = "cost-router"
+
+[budget]
+name = "Budget"
+group = "Quality, safety and cost"
+short = "A limit for money, tokens or steps that code enforces."
+how = "Add the cost of each call with a reducer, and check the sum in a node or an edge before the next expensive call."
+trap = "Only a recursion limit. It counts steps, and one step can be cheap or very expensive."
+docs = "langchain/middleware/built-in"
+lab = "cost-router"

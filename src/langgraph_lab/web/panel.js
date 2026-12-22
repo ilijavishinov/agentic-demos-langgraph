@@ -70,14 +70,14 @@ export function trace(ctx) {
   const rows = spans.flatMap((s) => {
     const to = s.to ?? end, left = (s.from / total) * 100;
     const open = ctx.open.has(s.id);
-    const note = s.error ? ", failed" : s.state === "waiting" ? ", waits" : s.reused ? ", reused" : "";
+    const note = s.error ? ", failed" : s.state === "waiting" ? ", waits" : s.cached ? ", from the cache" : s.reused ? ", reused" : "";
     const bar = h("button", {
       class: `bar${s.error ? " failed" : ""}${s.state === "waiting" ? " waited" : ""}`, "aria-expanded": String(open),
       title: `${s.name}${note}: ${seconds(s.from)} to ${seconds(to)}`,
       onclick: () => { ctx.open[open ? "delete" : "add"](s.id); ctx.redraw(); },
     },
       h("span", { class: "name", style: `padding-left:${s.depth * 13}px` }, s.name + note),
-      h("span", { class: "lane" }, h("span", { class: `mark k-${s.kind}${s.reused ? " reused" : ""}${s.to === undefined ? " open" : ""}`, style: `left:${Math.min(left, 99)}%;width:${Math.max(((to - s.from) / total) * 100, 0.6)}%` })),
+      h("span", { class: "lane" }, h("span", { class: `mark k-${s.kind}${s.reused || s.cached ? " reused" : ""}${s.to === undefined ? " open" : ""}`, style: `left:${Math.min(left, 99)}%;width:${Math.max(((to - s.from) / total) * 100, 0.6)}%` })),
       h("span", { class: "took" }, seconds(to - s.from)));
     return open ? [bar, detail(s)] : [bar];
   });

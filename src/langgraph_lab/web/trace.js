@@ -87,7 +87,7 @@ export function derive(events) {
         const state = e.error ? "failed" : e.interrupts.length ? "waiting" : "done";
         n.last = state === "done" ? n.last : state;
         n.state = n.running ? "running" : state;
-        if (span) Object.assign(span, { to: e.t, output: e.result, error: e.error, state });
+        if (span) Object.assign(span, { to: e.t, output: e.result, error: e.error, state, cached: e.cached });
         stepOf(e.ns).running--;
         // When a step is done, the graph that ran inside it has reached its end.
         const inside = [...e.ns, `${e.name}:${e.id}`].join("|");

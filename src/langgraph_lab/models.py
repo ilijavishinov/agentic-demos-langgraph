@@ -35,6 +35,7 @@ from pydantic import BaseModel
 from langgraph_lab.core import pace
 
 MODEL = os.environ.get("LANGGRAPH_LAB_MODEL", "claude-opus-5-6")
+SMALL_MODEL = os.environ.get("LANGGRAPH_LAB_SMALL_MODEL", "claude-haiku-5-5")
 EFFORT = os.environ.get("LANGGRAPH_LAB_EFFORT", "medium")
 
 
@@ -54,13 +55,14 @@ def available_providers() -> list[dict[str, str]]:
     return providers
 
 
-def model_factory(provider: str) -> Callable[[Callable[..., Any]], BaseChatModel]:
+def model_factory(provider: str) -> Callable[..., BaseChatModel]:
+    """A function (brain, small=False) -> model. `small` asks for the cheaper model."""
     if provider == "simulated":
-        return lambda brain: SimulatedModel(brain=brain)
+        return lambda brain, small=False: SimulatedModel(brain=brain)
     if provider == "anthropic":
-        return lambda brain: _claude_api()
+        return lambda brain, small=False: _claude_api(SMALL_MODEL if small else MODEL)
     if provider == "claude-code":
-        return lambda brain: ClaudeCodeModel()
+        return lambda brain, small=False: ClaudeCodeModel(model=SMALL_MODEL if small else MODEL)
     raise ValueError(f"Unknown model provider: {provider}")
 
 
@@ -72,17 +74,17 @@ def structured(model: BaseChatModel, schema: type[BaseModel]) -> Runnable[Any, A
     return model.with_structured_output(schema, method="json_schema")
 
 
-def _claude_api() -> BaseChatModel:
+def _claude_api(name: str) -> BaseChatModel:
     from langchain_anthropic import ChatAnthropic
 
     extra: dict[str, Any] = {"cache_control": {"type": "ephemeral"}}
     betas: list[str] = []
-    if "haiku" not in MODEL:
+    if "haiku" not in name:
         # Another Claude model answers when a safety check declines a harmless request.
         extra["fallbacks"] = "default"
         betas = ["server-side-fallback-2026-07-01"]
     return ChatAnthropic(
-        model_name=MODEL,
+        model_name=name,
         max_tokens_to_sample=16_000,
         timeout=300,
         stop=None,
@@ -180,6 +182,7 @@ class ClaudeCodeModel(BaseChatModel):
     servers are off. The reply arrives in one piece, so this mode shows no token streaming.
     """
 
+    model: str = MODEL
     timeout_seconds: float = 300.0
 
     @property
@@ -236,7 +239,7 @@ class ClaudeCodeModel(BaseChatModel):
                 executable,
                 "--print",
                 *("--output-format", "json"),
-                *("--model", MODEL),
+                *("--model", self.model),
                 *("--effort", EFFORT),
                 *("--system-prompt", system),
                 *("--json-schema", json.dumps(schema)),
