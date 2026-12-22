@@ -229,7 +229,8 @@ function drawTalk() {
     if (end?.status === "waiting" && last) out.push(...(S.snapshot?.interrupts ?? end.interrupts).map(approval));
     if (S.live && last) {
       const view = derive(r.events), busy = [...new Set(view.spans.filter((s) => s.kind === "step" && s.to === undefined).map((s) => s.name))];
-      if (view.token?.text) out.push(h("div", { class: "turn" }, h("div", { class: "reply" }, h("div", { class: "small quiet", html: inline(`\`${view.token.node}\` writes`) }), view.token.text)));
+      const writers = [...view.writing.values()];
+      if (writers.length === 1) out.push(h("div", { class: "turn" }, h("div", { class: "reply" }, h("div", { class: "small quiet", html: inline(`\`${writers[0].node}\` writes`) }), writers[0].text)));
       out.push(h("p", { class: "event", html: inline(busy.length ? `Running ${busy.map((b) => `\`${b}\``).join(", ")}` : "Running") }));
     }
     return out;

@@ -1,4 +1,5 @@
 // The tabs of the observability panel. Each function gets one context object and returns elements.
+import { forget, writer } from "./trace.js";
 import { h, inline, json, markdown, python, seconds } from "./text.js";
 
 export const TABS = { steps: "Steps", trace: "Trace", state: "State", memory: "Memory", checkpoints: "Checkpoints", stream: "Stream", code: "Code", notes: "Notes" };
@@ -188,13 +189,16 @@ const MODES = {
 const mode = (e) => e.mode ?? (e.type === "store" ? "store" : /^(llm|tool)_/.test(e.type) ? "callbacks" : "app");
 
 export function stream(ctx) {
-  const rows = [];
+  const rows = [], writing = new Map();
   for (const e of ctx.events) {
+    if (e.type === "llm_start") forget(writing, e.node);
     const m = mode(e);
     if (ctx.mode && ctx.mode !== m) continue;
-    const last = rows.at(-1);
-    if (e.type === "token" && last?.e.type === "token" && last.e.node === e.node) { last.text += e.text; last.count++; } // One row per answer.
-    else rows.push({ e, m, text: e.text ?? "", count: 1 });
+    const row = { e, m, text: "", count: 0 };
+    if (e.type !== "token") { rows.push(row); continue; }
+    const mine = writer(writing, e, () => (rows.push(row), row)); // One row for each answer.
+    mine.text += e.text;
+    mine.count++;
   }
   return [
     hint(`The raw events. \`graph.astream(input, config, stream_mode=[…], subgraphs=True)\` yields them while the graph runs. ${ctx.mode ? `**${ctx.mode}**: ${MODES[ctx.mode] ?? "start and end, sent by this app"}.` : "Choose a mode to see only its events."}`),

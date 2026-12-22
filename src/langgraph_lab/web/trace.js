@@ -22,9 +22,22 @@ export function join(group = []) {
   return events;
 }
 
+/** Parallel nodes write at the same time. Each one keeps its own text, or the words would mix. */
+export function writer(all, e, make) {
+  const key = `${e.node}|${e.ns.join("|")}`;
+  if (!all.has(key)) all.set(key, make());
+  return all.get(key);
+}
+
+/** A new model call of this node starts a new text. */
+export function forget(all, node) {
+  for (const key of all.keys()) if (key.startsWith(`${node}|`)) all.delete(key);
+}
+
 export function derive(events) {
-  const view = { nodes: {}, used: {}, spans: [], notes: [], checkpoints: [], inner: {}, status: "", end: 0, token: null };
+  const view = { nodes: {}, used: {}, spans: [], notes: [], checkpoints: [], inner: {}, status: "", end: 0, writing: new Map() };
   const tasks = new Map(), calls = new Map();
+  const structured = new Set(); // Nodes whose model fills a schema. That is JSON for the program, not for reading.
   // For each graph that runs: the nodes of this super-step and of the last one. They tell which edges were used.
   const steps = new Map();
   const stepOf = (ns, graph) => {
@@ -98,17 +111,20 @@ export function derive(events) {
         while (at < view.spans.length && view.spans[at].depth > (parent?.depth ?? 0)) at++;
         view.spans.splice(at, 0, span);
         calls.set(e.id, span);
-        if (e.type === "llm_start") view.token = { node: e.node, text: "" };
+        if (e.type === "llm_start") {
+          forget(view.writing, e.node);
+          structured[e.schema ? "add" : "delete"](e.node);
+        }
         break;
       }
       case "llm_end": case "tool_end": {
         const span = calls.get(e.id);
         if (span) Object.assign(span, { to: e.t, output: e.output, error: e.error, usage: e.usage });
+        if (![...calls.values()].some((c) => c.kind === "model" && c.to === undefined)) view.writing.clear();
         break;
       }
       case "token":
-        if (view.token?.node !== e.node) view.token = { node: e.node, text: "" };
-        view.token.text += e.text;
+        if (!structured.has(e.node)) writer(view.writing, e, () => ({ node: e.node, text: "" })).text += e.text;
         break;
       case "end":
         view.status = e.status;
