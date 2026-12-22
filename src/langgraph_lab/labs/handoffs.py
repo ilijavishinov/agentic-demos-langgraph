@@ -131,7 +131,7 @@ def play_technical(messages: list) -> AIMessage:
 LAB = Lab(
     id="handoffs",
     title="Handoffs",
-    group="Agent systems",
+    group="Agents and orchestration",
     summary="Reception passes you to billing or support, and that agent keeps the conversation.",
     concepts=["handoff", "command", "messages", "subgraph-as-node", "thread"],
     build=build,

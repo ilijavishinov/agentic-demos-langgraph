@@ -147,7 +147,7 @@ def play_writer(messages: list) -> str:
 LAB = Lab(
     id="agentic-rag",
     title="Agentic RAG",
-    group="Agent systems",
+    group="Use cases",
     summary="Search, judge what came back, rewrite the query if it does not fit, then answer.",
     concepts=["rag", "structured-output", "conditional-edge", "recursion-limit"],
     build=build,

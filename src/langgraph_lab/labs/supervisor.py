@@ -103,7 +103,7 @@ def play_hotels(messages: list) -> AIMessage:
 LAB = Lab(
     id="supervisor",
     title="Supervisor and subagents",
-    group="Agent systems",
+    group="Agents and orchestration",
     summary="One agent talks to you and calls two specialists as tools, at the same time.",
     concepts=["supervisor", "context-isolation", "tool-calling", "subgraph-in-node", "parallel"],
     build=build,

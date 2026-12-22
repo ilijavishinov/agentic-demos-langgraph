@@ -238,6 +238,42 @@ trap = "Answering from weak documents. If the grade stays bad, say that nothing 
 docs = "langgraph/agentic-rag"
 lab = "agentic-rag"
 
+[text-to-sql]
+name = "Text to SQL"
+group = "Agents and tools"
+short = "A question in plain language becomes a database query. Also called NL2SQL."
+how = "Choose the tables, give the model their definitions and sample rows, let it write one query, check it, run it, explain the result. Show the numbers from the database, not from the model."
+trap = "A query that runs but means something else, such as revenue with cancelled orders. Test with known answers and show the SQL to the person."
+docs = "langgraph/sql-agent"
+lab = "nl2sql"
+
+[schema-linking]
+name = "Schema linking"
+group = "Agents and tools"
+short = "Finding the few tables and columns that a question needs, before writing the query."
+how = "A first call sees only table names with a short description and picks some. Only their definitions go into the next prompt. This saves tokens and avoids wrong joins."
+trap = "Leaving out a table in the middle of a join. The query then guesses. Let the repair step ask for more tables."
+docs = "langgraph/sql-agent"
+lab = "nl2sql"
+
+[self-correction]
+name = "Self-correction loop"
+group = "Agents and tools"
+short = "Check the output with something that cannot be fooled, and send the exact error back to the model."
+how = "The check is code: a database, a compiler, a test, a schema. The next prompt contains the last attempt and its error. Stop after a few rounds."
+trap = "Letting the model judge itself without outside evidence. It often finds its own mistake convincing."
+docs = "langgraph/fault-tolerance"
+lab = "nl2sql"
+
+[least-privilege]
+name = "Least privilege"
+group = "Agents and tools"
+short = "An agent gets only the rights that its task needs."
+how = "Use a read-only account, a list of allowed tables, row and time limits. The rights come from the person who asks, not from the agent. Then a wrong or manipulated model can do little harm."
+trap = "Checking the SQL text with a pattern. Attackers and models find another spelling. Let the database enforce it."
+docs = "langgraph/sql-agent"
+lab = "nl2sql"
+
 [middleware]
 name = "Middleware"
 group = "Agents and tools"

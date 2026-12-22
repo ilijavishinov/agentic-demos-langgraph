@@ -279,7 +279,7 @@ def play_writer(messages: list) -> str:
 LAB = Lab(
     id="research",
     title="Deep research agent",
-    group="Start here",
+    group="Use cases",
     summary="Plans, asks you, sends researchers out in parallel, checks for gaps, writes a report.",
     concepts=[
         "orchestrator-worker",

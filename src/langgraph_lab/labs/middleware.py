@@ -88,7 +88,7 @@ def play_model(messages: list) -> AIMessage:
 LAB = Lab(
     id="middleware",
     title="Middleware and guardrails",
-    group="Agent systems",
+    group="Agents and orchestration",
     summary="create_agent builds the loop for you. Middleware adds rules that code enforces.",
     concepts=["middleware", "guardrail", "agent", "interrupt", "tool-node", "recursion-limit"],
     build=build,

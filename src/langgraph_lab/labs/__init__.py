@@ -10,6 +10,7 @@ from langgraph_lab.labs import (
     human_in_the_loop,
     memory,
     middleware,
+    nl2sql,
     research,
     state_reducers,
     subgraphs,
@@ -22,6 +23,8 @@ LABS: dict[str, Lab] = {
     module.LAB.id: module.LAB
     for module in (
         research,
+        nl2sql,
+        agentic_rag,
         state_reducers,
         agent_loop,
         workflows,
@@ -31,7 +34,6 @@ LABS: dict[str, Lab] = {
         fault_tolerance,
         subgraphs,
         functional_api,
-        agentic_rag,
         middleware,
         supervisor,
         handoffs,
