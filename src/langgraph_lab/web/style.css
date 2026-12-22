@@ -171,7 +171,7 @@ pre.json, pre.code { font: 12.3px/1.5 var(--mono); margin: 0; white-space: pre-w
 table { border-collapse: collapse; width: 100%; }
 th, td { text-align: left; vertical-align: top; padding: 5px 9px 5px 0; border-bottom: 1px solid var(--line); }
 td:nth-child(2), th:nth-child(2) { min-width: 82px; }
-th { font-size: 12.5px; color: var(--ink-2); font-weight: 600; }
+th { white-space: nowrap; font-size: 12.5px; color: var(--ink-2); font-weight: 600; }
 tr.changed td:first-child { box-shadow: inset 3px 0 var(--step); padding-left: 9px; }
 td .scroll { max-height: 190px; overflow: auto; }
 details > summary { cursor: pointer; }
@@ -209,7 +209,7 @@ pre.code .hit { background: var(--step-wash); }
 .reply.prose { max-width: 720px; }
 .page { overflow-y: auto; padding: 26px 34px 60px; }
 .page > * { max-width: 980px; margin-inline: auto; }
-.page .prose { max-width: 76ch; margin-inline: 0; }
+.page > .prose { max-width: 980px; margin-inline: auto; } .page > .prose > * { max-width: 76ch; }
 .page h1 { margin-bottom: 6px; }
 .concepts { display: grid; grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); gap: 8px; margin-block: 8px 22px; }
 .concept { text-align: left; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); padding: 9px 12px; display: grid; gap: 2px; align-content: start; }

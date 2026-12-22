@@ -304,7 +304,9 @@ LAB = Lab(
     options=[
         Option("approval", "Plan", [("ask", "ask me first"), ("auto", "start at once")]),
         Option(
-            "sources", "Sources", [("notes", "LangGraph notes"), ("web", "the web (DuckDuckGo)")]
+            "sources",
+            "Sources",
+            [("notes", "LangGraph notes"), ("web", "the web (needs a real model)")],
         ),
     ],
     tries=[

@@ -20,6 +20,8 @@ from pydantic import BaseModel, Field
 from langgraph_lab.core import Built, Lab, Option, Setup, Try, teach, work
 from langgraph_lab.models import structured
 
+# What words mean in this company. No schema says this, and a wrong guess gives no error.
+RULES = "Sales, revenue and spending count paid orders only. Cancelled orders do not count."
 MAX_ATTEMPTS = 3
 MAX_ROWS = 20
 
@@ -45,7 +47,7 @@ INSERT INTO employees VALUES (1,'Ana',5200),(2,'Stefan',4100);
 ALLOWED_TABLES = {
     "customers": "who buys, and where they live",
     "products": "what is sold, category and price",
-    "orders": "one row for each order, with date and status",
+    "orders": "one row for each order, with date and status. Needed for all questions about sales",
     "order_items": "which products an order contains, and how many",
 }
 
@@ -141,7 +143,7 @@ def build(setup: Setup) -> Built:
         """Schema linking: a real database has hundreds of tables. Send only those that matter."""
         catalogue = "\n".join(f"- {name}: {about}" for name, about in ALLOWED_TABLES.items())
         earlier = "\n".join(state["history"][-4:])
-        prompt = f"TABLES:\n{catalogue}\nEARLIER:\n{earlier}\nQUESTION: {state['question']}"
+        prompt = f"TABLES:\n{catalogue}\nRULES: {RULES}\nEARLIER:\n{earlier}\nQUESTION: {state['question']}"
         chosen = (await picker.ainvoke(prompt)).tables
         names = [name for name in chosen if name in ALLOWED_TABLES] or [*ALLOWED_TABLES]
         return {
@@ -155,7 +157,9 @@ def build(setup: Setup) -> Built:
         }
 
     async def write_sql(state: State) -> dict:
-        prompt = f"SCHEMA (SQLite):\n{state['ddl']}\nEARLIER:\n" + "\n".join(state["history"][-4:])
+        prompt = f"SCHEMA (SQLite):\n{state['ddl']}\nRULES: {RULES}\nEARLIER:\n" + "\n".join(
+            state["history"][-4:]
+        )
         prompt += f"\nQUESTION: {state['question']}"
         if state["problem"]:
             prompt += f"\nLAST QUERY: {state['sql']}\nPROBLEM: {state['problem']}\nCorrect it."

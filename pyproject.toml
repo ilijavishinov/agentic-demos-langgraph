@@ -15,7 +15,12 @@ dependencies = [
 ]
 
 [dependency-groups]
-dev = ["pytest>=9.2.0", "ruff>=0.17.8", "httpx>=0.28"]
+dev = [
+    "pytest>=9.2.0",
+    "ruff>=0.17.8",
+    "httpx>=0.28",
+    "pytest-xdist>=3.9.0",
+]
 
 [project.scripts]
 langgraph-lab = "langgraph_lab.__main__:main"
