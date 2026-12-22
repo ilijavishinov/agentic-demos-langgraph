@@ -4,7 +4,7 @@ Learn LangGraph and agent orchestration by watching agents run. You start an exp
 
 ![A research run: the graph and the trace while three researchers work](docs/screenshot.png)
 
-It has 15 labs, 68 concepts and 79 interview questions with answers. Each lab is a real LangGraph graph in one short file.
+It has 23 labs, 89 concepts and 116 interview questions with answers. Each lab is a real LangGraph graph in one short file.
 
 ## Run it
 
@@ -29,6 +29,9 @@ Start with the page "Learning path" on the left.
 | Deep research agent | plan, approval, parallel researchers with `Send`, reflection, report with sources |
 | NL2SQL agent | schema linking, repair loop, read-only rights, approval of the query |
 | Agentic RAG | grade the results, search again, admit when nothing fits |
+| Email assistant that learns | ambient agent: notify, question, review; rules from your corrections |
+| Incident investigator | several theories in parallel, evidence against them, `defer`, repair with approval |
+| Plan, execute, replan | a plan as data, parallel steps, changing the plan |
 | **Foundations** | |
 | State and reducers | super-steps, parallel writes, `InvalidUpdateError` |
 | Agent loop from scratch | tool calling, `ToolNode`, errors the model can repair, recursion limit |
@@ -44,6 +47,12 @@ Start with the page "Learning path" on the left.
 | Middleware and guardrails | hooks, personal data, limits, approval of tools |
 | Supervisor and subagents | agents as tools, context isolation |
 | Handoffs | `Command.PARENT`, the active agent |
+| MCP tools | two MCP servers, tool search, approval of tools that write |
+| Code mode | one program for many tool calls, in a small sandbox |
+| **Quality, safety and cost** | |
+| Evaluation harness | test cases, code grades, a judge model, a release gate |
+| Prompt injection | an attack that works, and a design that stops it |
+| Cost control | node cache, small and big model, fallback, budget |
 
 All notes are also in [docs/notes](docs/notes), so you can read them on GitHub.
 
@@ -73,7 +82,7 @@ Choose the model on the left. A choice appears only if it can work on your machi
   ant auth login   # or set ANTHROPIC_API_KEY, ant CLI: https://platform.claude.com/docs/en/cli-sdks-libraries/cli/quickstart
   ```
 
-The model is `claude-opus-5-6` with medium effort. Change it with `LANGGRAPH_LAB_MODEL` and `LANGGRAPH_LAB_EFFORT`. This model needs 30-day data retention, so use `claude-opus-5-5` if your organization has zero data retention. If the API declines a request for safety reasons, it may answer with another Claude model (`fallbacks: "default"`).
+The model is `claude-opus-5-6` with medium effort. The lab "Cost control" also uses `claude-haiku-5-5`. Change them with `LANGGRAPH_LAB_MODEL`, `LANGGRAPH_LAB_SMALL_MODEL` and `LANGGRAPH_LAB_EFFORT`. Opus 5.6 needs 30-day data retention, so use `claude-opus-5-5` if your organization has zero data retention. If the API declines a request for safety reasons, it may answer with another Claude model (`fallbacks: "default"`).
 
 ## Good to know
 
@@ -85,7 +94,7 @@ The model is `claude-opus-5-6` with medium effort. Change it with `LANGGRAPH_LAB
 ## Development
 
 ```bash
-uv run pytest -n 4 -q     # 93 tests with the simulated model
+uv run pytest -n 4 -q     # 213 tests with the simulated model
 uv run ruff check src tests
 ```
 
